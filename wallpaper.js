@@ -87,8 +87,6 @@
     ? DATA.cells.filter((cell, index) => cell[4] === R_EYE_L || cell[4] === R_EYE_R || cell[4] === R_BINDI
       || hash01(index * 3.71 + cell[0] * 11.9 + cell[1] * 7.3) >= 0.28)
     : DATA.cells;
-  // Keep every source cell on mobile too; quality is preserved through lower-cost canvas effects.
-  const rawCells = DATA.cells;
   const N = rawCells.length;
 
   const baseX       = new Float32Array(N);
@@ -816,13 +814,8 @@
         }
 
       // ---- INDEPENDENT LAYER 2: REALISTIC ASCII EYES ----
-      } else if (reg === R_EYE_L) {
-        // Keep the left eye in its source-photo resting pose; only the right eye tracks/blinks.
       } else if (reg === R_EYE_L || reg === R_EYE_R) {
         // Both eyes track/blink together, but only right-half screen input drives their gaze.
-        px += faceBreathX;
-        py += faceBreathY;
-      } else if (reg === R_EYE_R) {
         px += faceBreathX;
         py += faceBreathY;
         if (elapsed >= tLock) {
@@ -968,7 +961,6 @@
 
       // Subtle glow contribution for brightest highlights & shimmering eyes
       if (lum > 186 || extraGlow > 0.14) {
-      if (!IS_MOBILE_RENDER && (lum > 186 || extraGlow > 0.14)) {
         const gStrength = clamp(((lum - 180) / 75) * 0.55 + extraGlow, 0.1, 1.0);
         glowChar[glowCnt] = charIdx;
         glowX[glowCnt] = sx;
@@ -1049,28 +1041,18 @@
     // RENDER PASS 1: PURE #000000 BACKGROUND + CRISP RETINA ASCII CHARACTERS
     // =======================================================================
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.globalAlpha = 1;
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, vw, vh);
 
     // Font size scales dynamically with camera zoom so characters stay razor-sharp during zoom
-    // Slightly lighter, smaller mobile glyphs keep enlarged zoom cells from merging into bright patches.
-    const fontScale = 1.13;
-    const fontSize = Math.max(MIN_FONT_SIZE, CELL_H * scale * fontScale);
     const fontSize = Math.max(MIN_FONT_SIZE, CELL_H * scale * 1.13);
     ctx.font = `500 ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
-    const fontWeight = 500;
-    ctx.font = `${fontWeight} ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     for (let b = 0; b < BUCKETS; b++) {
       const cnt = bucketCnt[b];
       if (cnt === 0) continue;
-      // Leave shadows and midtones untouched; gently suppress only bright mobile
-      // glyphs as zoomed text rasterization makes those highlights look stronger.
-      const highlightWeight = clamp((b - 7) / 8, 0, 1);
-      ctx.globalAlpha = 1 - (IS_MOBILE_RENDER ? camera.zoomProgress * 0.24 * highlightWeight : 0);
       ctx.fillStyle = PALETTE[b];
       const chars = bucketChar[b];
       const xs = bucketX[b];
@@ -1079,7 +1061,6 @@
         ctx.fillText(RAMP[chars[j]], xs[j], ys[j]);
       }
     }
-    ctx.globalAlpha = 1;
 
     // =======================================================================
     // RENDER PASS 2: SUBTLE SILVER-WHITE BLOOM ON BRIGHTEST CHARACTERS & EYES
