@@ -6,6 +6,7 @@
     console.error('Portrait data missing.');
     return;
   }
+  const IS_MOBILE_RENDER = window.matchMedia('(pointer: coarse), (max-width: 760px)').matches;
 
   // Region identifiers matching portrait-data.js
   const R_HAIR  = 1;
@@ -81,7 +82,11 @@
   // =========================================================================
   // CELL STORAGE (Typed arrays for zero-GC 60 FPS performance)
   // =========================================================================
-  const rawCells = DATA.cells;
+  // The denser source uses a mobile-only sample to cut per-frame character work.
+  const rawCells = IS_MOBILE_RENDER && DATA.cells.length > 8000
+    ? DATA.cells.filter((cell, index) => cell[4] === R_EYE_L || cell[4] === R_EYE_R || cell[4] === R_BINDI
+      || hash01(index * 3.71 + cell[0] * 11.9 + cell[1] * 7.3) >= 0.28)
+    : DATA.cells;
   const N = rawCells.length;
 
   const baseX       = new Float32Array(N);
@@ -185,7 +190,6 @@
   // =========================================================================
   // 1. VIEWPORT & CAMERA SYSTEM (Phase 2 Cinematic Face Zoom + Responsive Fit)
   // =========================================================================
-  const IS_MOBILE_RENDER = window.matchMedia('(pointer: coarse), (max-width: 760px)').matches;
   const MAX_DPR = IS_MOBILE_RENDER ? 1.25 : 2;
   const GLOW_SCALE = IS_MOBILE_RENDER ? 0.18 : 0.28;
   const MIN_FONT_SIZE = IS_MOBILE_RENDER ? 2.5 : 5.5;
@@ -810,7 +814,11 @@
         }
 
       // ---- INDEPENDENT LAYER 2: REALISTIC ASCII EYES ----
-      } else if (reg === R_EYE_L || reg === R_EYE_R) {
+      } else if (reg === R_EYE_L) {
+        // Keep the left eye in its source-photo resting pose; only the right eye tracks/blinks.
+        px += faceBreathX;
+        py += faceBreathY;
+      } else if (reg === R_EYE_R) {
         px += faceBreathX;
         py += faceBreathY;
         if (elapsed >= tLock) {
@@ -855,7 +863,7 @@
       let forceY = 0;
       let rippleGlint = 0;
 
-      if (interactRamp > 0.01 && elapsed >= tLock) {
+      if (interactRamp > 0.01 && elapsed >= tLock && reg !== R_EYE_L) {
         // Region responsiveness: hair flows generously; core face/eyes stay gentle & recognizable
         const resp = reg === R_HAIR ? 1.72
           : (reg === R_EYE_L || reg === R_EYE_R || reg === R_BINDI) ? 0.24
