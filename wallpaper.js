@@ -185,9 +185,14 @@
   // =========================================================================
   // 1. VIEWPORT & CAMERA SYSTEM (Phase 2 Cinematic Face Zoom + Responsive Fit)
   // =========================================================================
+  const IS_MOBILE_RENDER = window.matchMedia('(pointer: coarse), (max-width: 760px)').matches;
+  const MAX_DPR = IS_MOBILE_RENDER ? 1.25 : 2;
+  const GLOW_SCALE = IS_MOBILE_RENDER ? 0.18 : 0.28;
+  const MIN_FONT_SIZE = IS_MOBILE_RENDER ? 2.5 : 5.5;
+  const FRAME_INTERVAL = IS_MOBILE_RENDER ? 1000 / 30 : 0;
   let vw = window.innerWidth;
   let vh = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
   const camera = {
     scale: 1,
@@ -201,15 +206,19 @@
     resize() {
       vw = window.innerWidth;
       vh = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
-      canvas.width = Math.round(vw * dpr);
-      canvas.height = Math.round(vh * dpr);
+      const backingWidth = Math.round(vw * dpr);
+      const backingHeight = Math.round(vh * dpr);
+      if (canvas.width !== backingWidth) canvas.width = backingWidth;
+      if (canvas.height !== backingHeight) canvas.height = backingHeight;
       canvas.style.width = vw + 'px';
       canvas.style.height = vh + 'px';
 
-      glowCanvas.width = Math.max(1, Math.round(vw * 0.28));
-      glowCanvas.height = Math.max(1, Math.round(vh * 0.28));
+      const glowWidth = Math.max(1, Math.round(vw * GLOW_SCALE));
+      const glowHeight = Math.max(1, Math.round(vh * GLOW_SCALE));
+      if (glowCanvas.width !== glowWidth) glowCanvas.width = glowWidth;
+      if (glowCanvas.height !== glowHeight) glowCanvas.height = glowHeight;
 
       // Compute seamless full-screen base framing:
       // Portrait occupies x: 294..1024 (730px wide) with dramatic black space on left.
@@ -412,7 +421,9 @@
         this.idleTargetY = (Math.random() - 0.5) * 0.08;
       }
 
-      const cursorActiveWeight = cursor.active ? clamp(1 - cursor.idleTime / 4.5, 0, 1) : 0;
+      // Only track input on the right half; left-side touches let both eyes settle back to idle.
+      const rightSideInput = cursor.active && cursor.sx >= vw * 0.5;
+      const cursorActiveWeight = rightSideInput ? clamp(1 - cursor.idleTime / 4.5, 0, 1) : 0;
       if (cursorActiveWeight > 0.02 && elapsed > 4.2) {
         const dx = cursor.px - EYE_MID_X;
         const dy = cursor.py - EYE_MID_Y;
@@ -635,9 +646,16 @@
 
   let startTime = performance.now();
   let lastTime = startTime;
+  let lastRenderedAt = 0;
   let manualElapsed = null;
 
   function renderFrame(now) {
+    if (FRAME_INTERVAL && lastRenderedAt && now - lastRenderedAt < FRAME_INTERVAL) {
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+    lastRenderedAt = now;
+
     const rawDt = (now - lastTime) * 0.001;
     const dt = clamp(rawDt, 0.001, 0.05);
     lastTime = now;
@@ -1022,7 +1040,7 @@
     ctx.fillRect(0, 0, vw, vh);
 
     // Font size scales dynamically with camera zoom so characters stay razor-sharp during zoom
-    const fontSize = Math.max(5.5, CELL_H * scale * 1.13);
+    const fontSize = Math.max(MIN_FONT_SIZE, CELL_H * scale * 1.13);
     ctx.font = `500 ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1049,7 +1067,7 @@
       const gsy = gh / vh;
 
       glowCtx.clearRect(0, 0, gw, gh);
-      const gFontSize = Math.max(2.5, fontSize * gsy * 1.18);
+      const gFontSize = Math.max(IS_MOBILE_RENDER ? 1 : 2.5, fontSize * gsy * 1.18);
       glowCtx.font = `600 ${gFontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", monospace`;
       glowCtx.textAlign = 'center';
       glowCtx.textBaseline = 'middle';
@@ -1063,9 +1081,9 @@
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = IS_MOBILE_RENDER ? 0.22 : 0.28;
       if ('filter' in ctx) {
-        ctx.filter = 'blur(3.5px)';
+        ctx.filter = IS_MOBILE_RENDER ? 'blur(1.5px)' : 'blur(3.5px)';
       }
       ctx.drawImage(glowCanvas, 0, 0, vw, vh);
       ctx.restore();
