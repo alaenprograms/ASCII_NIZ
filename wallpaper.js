@@ -516,7 +516,8 @@
 
       // Delicate white shimmer along eye catchlight & inner eye highlight
       const shimmerStrength = catchAmt * (0.72 + 0.28 * this.shimmerPulse);
-      lum += catchAmt * (64 + 28 * this.shimmerPulse);
+      // Keep the catchlight present without creating a bright, isolated white spot.
+      lum += catchAmt * (40 + 10 * this.shimmerPulse);
 
       // Soft upper-lid ambient shadow when eyelid is partially closing
       if (b > 0.05) {
@@ -801,12 +802,12 @@
 
         // Subtle ASCII character rippling & silver sheen along traveling wave crests
         if (elapsed >= tLock && charIdx > 0) {
-          const lumRipple = waveCrest * 26 * hw;
+          const lumRipple = waveCrest * 10 * hw;
           lum = clamp(lum + lumRipple, 28, 255);
-          const idxShift = Math.round(waveCrest * 1.65 * hw);
+          const idxShift = Math.round(waveCrest * 0.65 * hw);
           charIdx = clamp(charIdx + idxShift, 1, RAMP_LEN - 1);
           if (waveCrest > 0.62 && lum > 155) {
-            extraGlow += (waveCrest - 0.62) * 0.45 * hw;
+            extraGlow += (waveCrest - 0.62) * 0.18 * hw;
           }
         }
 
@@ -844,8 +845,8 @@
       if (elapsed >= tLock && charIdx > 0 && reg !== R_BINDI && reg !== R_EYE_L && reg !== R_EYE_R) {
         const flicker = Math.sin(elapsed * (1.8 + seedA[i] * 2.9) + seedB[i] * 62.8);
         // Subtle silver shimmer strongest on bright highlights
-        const hiWeight = lum > 155 ? 1.0 : 0.42;
-        lum = clamp(lum + flicker * 11 * hiWeight, 22, 255);
+        const hiWeight = lum > 155 ? 0.55 : 0.30;
+        lum = clamp(lum + flicker * 4 * hiWeight, 22, 255);
         // Occasional delicate 1-step ASCII glyph micro-shimmer on ~14% of highlight cells
         if (seedC[i] > 0.86 && lum > 135 && flicker > 0.82) {
           charIdx = clamp(charIdx + (seedA[i] > 0.5 ? 1 : -1), 1, RAMP_LEN - 1);
@@ -888,7 +889,7 @@
               forceY += cursor.vy * drag;
             }
 
-            rippleGlint += smoothF * 28 * resp;
+            rippleGlint += smoothF * 9 * resp;
           }
         }
 
@@ -907,7 +908,7 @@
             const rPush = 240 * env * resp * interactRamp;
             forceX += nx * rPush;
             forceY += ny * rPush;
-            rippleGlint += env * 34;
+            rippleGlint += env * 11;
           }
         }
       }
@@ -936,8 +937,8 @@
       py += oy;
 
       if (rippleGlint > 0.5 && charIdx > 0) {
-        lum = clamp(lum + rippleGlint, 0, 255);
-        extraGlow += Math.min(0.45, rippleGlint / 90);
+        lum = clamp(lum + rippleGlint * 0.55, 0, 255);
+        extraGlow += Math.min(0.18, rippleGlint / 180);
       }
 
       if (charIdx <= 0 || lum < 16) continue;
