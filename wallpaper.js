@@ -82,11 +82,8 @@
   // =========================================================================
   // CELL STORAGE (Typed arrays for zero-GC 60 FPS performance)
   // =========================================================================
-  // The denser source uses a mobile-only sample to cut per-frame character work.
-  const rawCells = IS_MOBILE_RENDER && DATA.cells.length > 8000
-    ? DATA.cells.filter((cell, index) => cell[4] === R_EYE_L || cell[4] === R_EYE_R || cell[4] === R_BINDI
-      || hash01(index * 3.71 + cell[0] * 11.9 + cell[1] * 7.3) >= 0.28)
-    : DATA.cells;
+  // Keep every source cell on mobile too; quality is preserved through lower-cost canvas effects.
+  const rawCells = DATA.cells;
   const N = rawCells.length;
 
   const baseX       = new Float32Array(N);
@@ -960,7 +957,7 @@
       bucketY[bIdx][pos] = sy;
 
       // Subtle glow contribution for brightest highlights & shimmering eyes
-      if (lum > 186 || extraGlow > 0.14) {
+      if (!IS_MOBILE_RENDER && (lum > 186 || extraGlow > 0.14)) {
         const gStrength = clamp(((lum - 180) / 75) * 0.55 + extraGlow, 0.1, 1.0);
         glowChar[glowCnt] = charIdx;
         glowX[glowCnt] = sx;
