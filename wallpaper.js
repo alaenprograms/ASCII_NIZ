@@ -517,7 +517,7 @@
       // Delicate white shimmer along eye catchlight & inner eye highlight
       const shimmerStrength = catchAmt * (0.72 + 0.28 * this.shimmerPulse);
       // Keep the catchlight present without creating a bright, isolated white spot.
-      lum += catchAmt * (40 + 10 * this.shimmerPulse);
+      lum += catchAmt * (16 + 4 * this.shimmerPulse);
 
       // Soft upper-lid ambient shadow when eyelid is partially closing
       if (b > 0.05) {
@@ -800,16 +800,7 @@
         px += waveX;
         py += waveY;
 
-        // Subtle ASCII character rippling & silver sheen along traveling wave crests
-        if (elapsed >= tLock && charIdx > 0) {
-          const lumRipple = waveCrest * 10 * hw;
-          lum = clamp(lum + lumRipple, 28, 255);
-          const idxShift = Math.round(waveCrest * 0.65 * hw);
-          charIdx = clamp(charIdx + idxShift, 1, RAMP_LEN - 1);
-          if (waveCrest > 0.62 && lum > 155) {
-            extraGlow += (waveCrest - 0.62) * 0.18 * hw;
-          }
-        }
+        // Keep hair motion geometric; do not add a passing brightness sheen.
 
       // ---- INDEPENDENT LAYER 2: REALISTIC ASCII EYES ----
       } else if (reg === R_EYE_L || reg === R_EYE_R) {
@@ -841,22 +832,9 @@
         py += bodyBreathY;
       }
 
-      // ---- INDEPENDENT LAYER 4: GENTLE ASCII FLICKER & HIGHLIGHT SHIMMER ----
-      if (elapsed >= tLock && charIdx > 0 && reg !== R_BINDI && reg !== R_EYE_L && reg !== R_EYE_R) {
-        const flicker = Math.sin(elapsed * (1.8 + seedA[i] * 2.9) + seedB[i] * 62.8);
-        // Subtle silver shimmer strongest on bright highlights
-        const hiWeight = lum > 155 ? 0.55 : 0.30;
-        lum = clamp(lum + flicker * 4 * hiWeight, 22, 255);
-        // Occasional delicate 1-step ASCII glyph micro-shimmer on ~14% of highlight cells
-        if (seedC[i] > 0.86 && lum > 135 && flicker > 0.82) {
-          charIdx = clamp(charIdx + (seedA[i] > 0.5 ? 1 : -1), 1, RAMP_LEN - 1);
-        }
-      }
-
       // ---- INDEPENDENT LAYER 5: INTERACTIVE CURSOR DISPLACEMENT & RIPPLES ----
       let forceX = 0;
       let forceY = 0;
-      let rippleGlint = 0;
 
       if (interactRamp > 0.01 && elapsed >= tLock && reg !== R_EYE_L) {
         // Region responsiveness: hair flows generously; core face/eyes stay gentle & recognizable
@@ -889,7 +867,6 @@
               forceY += cursor.vy * drag;
             }
 
-            rippleGlint += smoothF * 9 * resp;
           }
         }
 
@@ -908,7 +885,6 @@
             const rPush = 240 * env * resp * interactRamp;
             forceX += nx * rPush;
             forceY += ny * rPush;
-            rippleGlint += env * 11;
           }
         }
       }
@@ -935,11 +911,6 @@
 
       px += ox;
       py += oy;
-
-      if (rippleGlint > 0.5 && charIdx > 0) {
-        lum = clamp(lum + rippleGlint * 0.55, 0, 255);
-        extraGlow += Math.min(0.18, rippleGlint / 180);
-      }
 
       if (charIdx <= 0 || lum < 16) continue;
 
@@ -1043,8 +1014,11 @@
     ctx.fillRect(0, 0, vw, vh);
 
     // Font size scales dynamically with camera zoom so characters stay razor-sharp during zoom
-    const fontSize = Math.max(MIN_FONT_SIZE, CELL_H * scale * 1.13);
-    ctx.font = `500 ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
+    // Slightly lighter, smaller mobile glyphs keep enlarged zoom cells from merging into bright patches.
+    const fontScale = IS_MOBILE_RENDER ? 0.91 : 1.13;
+    const fontSize = Math.max(MIN_FONT_SIZE, CELL_H * scale * fontScale);
+    const fontWeight = IS_MOBILE_RENDER ? 400 : 500;
+    ctx.font = `${fontWeight} ${fontSize.toFixed(2)}px "SF Mono", "Menlo", "Consolas", "Liberation Mono", "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
