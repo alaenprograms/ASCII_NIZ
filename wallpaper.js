@@ -912,6 +912,12 @@
       px += ox;
       py += oy;
 
+      // Mobile glyphs look denser after zoom; compensate skin/neck luminance only,
+      // keeping the portrait geometry and eye animation unchanged.
+      if (IS_MOBILE_RENDER && (reg === R_FACE || reg === R_BODY)) {
+        lum *= 1 - camera.zoomProgress * 0.20;
+      }
+
       if (charIdx <= 0 || lum < 16) continue;
 
       // Project to screen space
