@@ -351,7 +351,7 @@
     blink: 0,               // 0 = fully open, 1 = fully closed
     blinkState: 'idle',     // 'idle' | 'closing' | 'hold' | 'opening'
     blinkTimer: 0,
-    nextBlinkIn: 6.25,      // First natural blink right near end of 2-second reveal!
+    nextBlinkIn: 0.6,       // First right-eye blink just after the eye has formed.
     doubleBlinkPending: false,
     forcedBlink: null,      // Optional inspection override
 
@@ -368,7 +368,7 @@
       // 1) Irregular natural blinking state machine
       if (this.forcedBlink !== null) {
         this.blink = this.forcedBlink;
-      } else if (elapsed > 4.6) {
+      } else if (elapsed > 3.2) {
         if (this.blinkState === 'idle') {
           this.nextBlinkIn -= dt;
           if (this.nextBlinkIn <= 0) {
@@ -376,7 +376,7 @@
             this.blinkTimer = 0;
           }
         } else if (this.blinkState === 'closing') {
-          const closeDur = 0.078;
+          const closeDur = 0.12;
           this.blinkTimer += dt;
           const p = clamp(this.blinkTimer / closeDur, 0, 1);
           // Natural smooth ease-in acceleration of upper eyelid
@@ -387,7 +387,7 @@
             this.blinkTimer = 0;
           }
         } else if (this.blinkState === 'hold') {
-          const holdDur = 0.036;
+          const holdDur = 0.08;
           this.blinkTimer += dt;
           this.blink = 1;
           if (this.blinkTimer >= holdDur) {
@@ -395,7 +395,7 @@
             this.blinkTimer = 0;
           }
         } else if (this.blinkState === 'opening') {
-          const openDur = 0.145;
+          const openDur = 0.22;
           this.blinkTimer += dt;
           const p = clamp(this.blinkTimer / openDur, 0, 1);
           // Smooth silky reopen ease-out
@@ -409,7 +409,7 @@
               this.nextBlinkIn = 0.19 + Math.random() * 0.11;
             } else {
               // Natural irregular human blink interval (2.7s – 6.4s)
-              this.nextBlinkIn = 2.7 + Math.random() * 3.7;
+              this.nextBlinkIn = 2.4 + Math.random() * 1.2;
               this.doubleBlinkPending = Math.random() < 0.17;
             }
           }
@@ -428,7 +428,7 @@
       // Only track input on the right half; left-side touches let both eyes settle back to idle.
       const rightSideInput = cursor.active && cursor.sx >= vw * 0.5;
       const cursorActiveWeight = rightSideInput ? clamp(1 - cursor.idleTime / 4.5, 0, 1) : 0;
-      if (cursorActiveWeight > 0.02 && elapsed > 4.2) {
+      if (cursorActiveWeight > 0.02) {
         const dx = cursor.px - EYE_MID_X;
         const dy = cursor.py - EYE_MID_Y;
         // Soft atan curve so nearby cursor tracking feels fluid and distant cursor stays natural
@@ -814,11 +814,8 @@
         }
 
       // ---- INDEPENDENT LAYER 2: REALISTIC ASCII EYES ----
-      } else if (reg === R_EYE_L) {
-        // Keep the left eye in its source-photo resting pose; only the right eye tracks/blinks.
-        px += faceBreathX;
-        py += faceBreathY;
-      } else if (reg === R_EYE_R) {
+      } else if (reg === R_EYE_L || reg === R_EYE_R) {
+        // Both eyes track/blink together, but only right-half screen input drives their gaze.
         px += faceBreathX;
         py += faceBreathY;
         if (elapsed >= tLock) {
